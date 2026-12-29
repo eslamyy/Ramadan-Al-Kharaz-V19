@@ -1,0 +1,47 @@
+name: Build Ramadan Al Kharaz V20.5 APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Ramadan_Al_Kharaz_V20_5.zip'
+      - '.github/workflows/build-v205.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Extract project
+        run: |
+          mkdir -p android-project
+          unzip -q Ramadan_Al_Kharaz_V20_5.zip -d android-project
+      - name: Test and build APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT=$(find android-project -name 'settings.gradle*' -type f -print -quit)
+          test -n "$PROJECT"
+          cd "$(dirname "$PROJECT")"
+          node --check app/src/main/assets/shortages.js
+          node tests/google-backup.test.cjs
+          node tests/shortages.test.cjs
+          node tests/shortage-navigation.test.cjs
+          gradle :app:assembleDebug --stacktrace
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ramadan-V205
+          path: 'android-project/**/build/outputs/apk/debug/*.apk'
+          if-no-files-found: error
